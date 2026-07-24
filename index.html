@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pointage MX">
+<meta name="theme-color" content="#1C1B18">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Pointage Licences MX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#F2EFE7;
+    --ink:#1C1B18;
+    --ink-soft:#5B584F;
+    --accent:#E2571C;
+    --accent-dark:#B8420E;
+    --track:#40492E;
+    --track-soft:#EDEFE3;
+    --line:#DFD9C9;
+    --card:#FFFFFF;
+    --warn:#B8342A;
+    --display:'Oswald',sans-serif;
+    --body:'Inter',system-ui,sans-serif;
+    --mono:'JetBrains Mono',monospace;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--body);
+    -webkit-tap-highlight-color:transparent;
+    padding-bottom:96px;
+  }
+  header{
+    background:var(--ink);
+    color:#fff;
+    padding:18px 16px 16px;
+    position:relative;
+    overflow:hidden;
+  }
+  header .stripes{
+    position:absolute; inset:0;
+    background:repeating-linear-gradient(135deg, rgba(226,87,28,0.18) 0 10px, transparent 10px 20px);
+    pointer-events:none;
+  }
+  header h1{
+    font-family:var(--display);
+    font-weight:700;
+    font-size:22px;
+    letter-spacing:0.5px;
+    margin:0;
+    position:relative;
+    text-transform:uppercase;
+  }
+  header p{
+    margin:4px 0 0;
+    font-size:13px;
+    color:#C9C6BB;
+    position:relative;
+  }
+  #netBadge{
+    display:inline-block; margin-top:6px; font-size:11px; font-family:var(--mono);
+    padding:3px 8px; border-radius:6px; position:relative;
+  }
+  #netBadge.online{ background:rgba(64,73,46,0.5); color:#CFE0BE; }
+  #netBadge.offline{ background:rgba(184,52,42,0.5); color:#FBD8D4; }
+  .gear{
+    position:absolute; top:16px; right:14px;
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.2);
+    color:#fff;
+    border-radius:10px;
+    width:40px; height:40px;
+    font-size:18px;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  main{ padding:14px; max-width:520px; margin:0 auto; }
+
+  .card{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px;
+    margin-bottom:14px;
+    box-shadow:0 1px 2px rgba(28,27,24,0.04);
+  }
+  .card h2{
+    font-family:var(--display);
+    font-size:15px;
+    text-transform:uppercase;
+    letter-spacing:0.4px;
+    margin:0 0 12px;
+    color:var(--ink);
+    display:flex; align-items:center; gap:8px;
+  }
+  .card h2 .num{
+    background:var(--accent); color:#fff;
+    width:22px; height:22px; border-radius:50%;
+    font-family:var(--mono); font-size:12px;
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+  }
+  .hint{ font-size:12.5px; color:var(--ink-soft); margin:-4px 0 12px; line-height:1.4; }
+
+  #settingsPanel{ display:none; }
+  #settingsPanel.open{ display:block; }
+  .field{ margin-bottom:12px; }
+  .field label{ display:block; font-size:12px; color:var(--ink-soft); margin-bottom:4px; font-weight:600; }
+  .field input[type=text], .field input[type=number]{
+    width:100%; padding:11px 12px; border:1.5px solid var(--line);
+    border-radius:10px; font-size:16px; font-family:var(--body); background:#FBFAF7;
+  }
+  .field input:focus{ outline:none; border-color:var(--accent); }
+  .tarif-row{ display:flex; gap:8px; flex-wrap:wrap; }
+  .tarif-row .field{ flex:1; min-width:90px; }
+
+  .btn{
+    display:flex; align-items:center; justify-content:center; gap:8px;
+    width:100%; padding:14px; border:none; border-radius:12px;
+    font-family:var(--body); font-weight:700; font-size:15.5px;
+    cursor:pointer; -webkit-user-select:none; user-select:none;
+    min-height:50px;
+  }
+  .btn-camera{ background:var(--ink); color:#fff; }
+  .btn-camera:active{ background:#000; }
+  .btn-add{ background:var(--track); color:#fff; }
+  .btn-add:disabled{ background:#B7BBA9; color:#eee; }
+  .btn-export{ background:var(--accent); color:#fff; }
+  .btn-ghost{ background:transparent; color:var(--ink-soft); border:1.5px dashed var(--line); font-weight:600; font-size:13.5px; padding:10px; }
+  .btn-danger-outline{ background:transparent; color:var(--warn); border:1.5px solid var(--warn); }
+  .row-2{ display:flex; gap:8px; }
+  .row-2 .btn{ flex:1; }
+
+  #preview{ display:none; margin:10px 0; text-align:center; }
+  #preview img{ max-width:100%; max-height:220px; border-radius:10px; border:1px solid var(--line); background:#000; }
+  #preview .cap{ font-size:11.5px; color:var(--ink-soft); margin-top:4px; font-family:var(--mono); }
+
+  #ocrStatus{ display:none; font-size:13px; color:var(--ink-soft); margin:8px 0; font-family:var(--mono); }
+  #ocrBarWrap{ display:none; height:6px; background:var(--line); border-radius:4px; overflow:hidden; margin:6px 0 10px; }
+  #ocrBar{ height:100%; width:0%; background:var(--accent); transition:width .2s; }
+
+  .detect-line{ font-size:13px; margin:4px 0 10px; color:var(--ink-soft); }
+  .detect-line b{ color:var(--track); }
+
+  .tarifs{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin:12px 0; }
+  .tarif-btn{
+    border:2px solid var(--line); background:#FBFAF7; border-radius:12px;
+    padding:12px 6px; text-align:center; cursor:pointer;
+  }
+  .tarif-btn .amt{ font-family:var(--mono); font-weight:700; font-size:18px; display:block; }
+  .tarif-btn .lbl{ font-size:11px; color:var(--ink-soft); display:block; margin-top:2px; line-height:1.25; }
+  .tarif-btn.selected{ border-color:var(--accent); background:#FDECE3; }
+  .tarif-btn.selected .amt{ color:var(--accent-dark); }
+
+  #entryList{ list-style:none; margin:0; padding:0; }
+  .entry{
+    display:flex; align-items:center; gap:10px;
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:10px 12px; margin-bottom:8px;
+  }
+  .bib{
+    font-family:var(--mono); font-weight:700; font-size:13px;
+    background:var(--ink); color:#fff; border-radius:50%;
+    width:30px; height:30px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .entry .info{ flex:1; min-width:0; }
+  .entry .name{ font-weight:700; font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .entry .sub{ font-size:12px; color:var(--ink-soft); font-family:var(--mono); }
+  .chip{
+    font-family:var(--mono); font-weight:700; font-size:13px;
+    padding:5px 9px; border-radius:8px; flex-shrink:0;
+  }
+  .chip-10{ background:#FDECE3; color:var(--accent-dark); }
+  .chip-5{ background:#FFF3D6; color:#8A6206; }
+  .chip-0{ background:var(--track-soft); color:var(--track); }
+  .del{ background:none; border:none; color:#B7B3A6; font-size:19px; padding:4px 2px; cursor:pointer; flex-shrink:0; }
+  .empty-hint{ text-align:center; color:var(--ink-soft); font-size:13.5px; padding:20px 10px; }
+
+  footer.bar{
+    position:fixed; left:0; right:0; bottom:0;
+    background:var(--ink); color:#fff;
+    padding:10px 14px; padding-bottom:calc(10px + env(safe-area-inset-bottom));
+    display:flex; align-items:center; gap:10px;
+    box-shadow:0 -2px 8px rgba(0,0,0,0.15);
+  }
+  footer.bar .totals{ flex:1; }
+  footer.bar .totals .n{ font-family:var(--mono); font-size:17px; font-weight:700; }
+  footer.bar .totals .l{ font-size:10.5px; color:#C9C6BB; text-transform:uppercase; letter-spacing:.4px; }
+  footer.bar button{ width:auto; padding:12px 16px; white-space:nowrap; }
+
+  .divider-stripe{ height:4px; border-radius:4px; margin:16px 0; background:repeating-linear-gradient(90deg, var(--ink) 0 14px, var(--accent) 14px 20px); opacity:.85; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="stripes"></div>
+  <h1>🏁 Pointage Licences MX</h1>
+  <p>Scanne, encaisse, exporte — pour la buvette/accueil du circuit</p>
+  <span id="netBadge" class="online">● en ligne</span>
+  <button class="gear" id="gearBtn" aria-label="Réglages">⚙️</button>
+</header>
+
+<main>
+
+  <div class="card" id="settingsPanel">
+    <h2>Réglages</h2>
+    <div class="field">
+      <label>Nom du club (entrée gratuite)</label>
+      <input type="text" id="cfgClub" placeholder="ex. MC BERMONT">
+    </div>
+    <div class="tarif-row">
+      <div class="field">
+        <label>Journée complète (€)</label>
+        <input type="number" id="cfgFull" min="0" step="0.5">
+      </div>
+      <div class="field">
+        <label>Demi-jour / -16 ans (€)</label>
+        <input type="number" id="cfgHalf" min="0" step="0.5">
+      </div>
+      <div class="field">
+        <label>Club local (€)</label>
+        <input type="number" id="cfgClubAmt" min="0" step="0.5">
+      </div>
+    </div>
+    <p class="hint" id="cacheStatus">Vérification du mode hors-ligne…</p>
+    <button class="btn btn-danger-outline" id="newDayBtn">🗑️ Nouvelle journée (efface la liste)</button>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">1</span> Photo de la carte licence</h2>
+    <p class="hint">Cadre la carte bien à plat, sans reflet. Peu importe le sens de la photo : l'appli teste les 4 orientations automatiquement.</p>
+    <input type="file" accept="image/*" capture="environment" id="photoInput" style="display:none">
+    <button class="btn btn-camera" id="takePhotoBtn">📷 Scanner la carte</button>
+    <div id="preview"><img id="previewImg" alt="aperçu"><div class="cap" id="previewCap"></div></div>
+    <div id="ocrStatus">Lecture…</div>
+    <div id="ocrBarWrap"><div id="ocrBar"></div></div>
+    <div class="row-2" id="retryRow" style="display:none; margin-top:8px;">
+      <button class="btn btn-ghost" id="rotateRetryBtn">↻ Tourner et relire</button>
+    </div>
+    <button class="btn btn-ghost" id="manualBtn" style="margin-top:8px;">✏️ Pas de photo / saisir à la main</button>
+  </div>
+
+  <div class="card">
+    <h2><span class="num">2</span> Vérifie les infos</h2>
+    <div class="field">
+      <label>Nom et prénom</label>
+      <input type="text" id="fName" placeholder="ex. PRENOM NOM">
+    </div>
+    <div class="field">
+      <label>N° de licence</label>
+      <input type="text" id="fLicence" inputmode="numeric" placeholder="ex. 123456">
+    </div>
+    <div class="detect-line" id="clubDetectLine">Club détecté : —</div>
+
+    <h2 style="margin-top:4px;"><span class="num">3</span> Tarif</h2>
+    <div class="tarifs">
+      <div class="tarif-btn" data-tarif="10" id="tarifFullBtn">
+        <span class="amt" id="lblFullAmt">10€</span>
+        <span class="lbl">Journée complète</span>
+      </div>
+      <div class="tarif-btn" data-tarif="5" id="tarifHalfBtn">
+        <span class="amt" id="lblHalfAmt">5€</span>
+        <span class="lbl">1/2 journée ou -16 ans</span>
+      </div>
+      <div class="tarif-btn" data-tarif="0" id="tarifClubBtn">
+        <span class="amt" id="lblClubAmt">0€</span>
+        <span class="lbl" id="lblClubName">Club</span>
+      </div>
+    </div>
+
+    <button class="btn btn-add" id="addBtn" disabled>✅ Ajouter à la liste</button>
+  </div>
+
+  <div class="divider-stripe"></div>
+
+  <h2 style="font-family:var(--display); font-size:15px; text-transform:uppercase; letter-spacing:.4px; margin:0 0 10px;">Liste du jour</h2>
+  <ul id="entryList"></ul>
+  <p class="empty-hint" id="emptyHint">Aucune entrée pour l'instant. Scanne la première carte licence ⬆️</p>
+
+</main>
+
+<footer class="bar">
+  <div class="totals">
+    <div class="n" id="totalCount">0 pers.</div>
+    <div class="l">Total encaissé <span id="totalAmount" class="n" style="font-size:14px;">0€</span></div>
+  </div>
+  <button class="btn btn-export" id="exportBtn">⬇️ Excel</button>
+</footer>
+
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js').then(() => {
+      updateCacheStatus();
+    }).catch(() => { updateCacheStatus(); });
+  });
+}
+
+function updateCacheStatus(){
+  const el = document.getElementById('cacheStatus');
+  if(!('caches' in window)){ el.textContent = "Mode hors-ligne non disponible sur ce navigateur."; return; }
+  caches.open('mx-runtime-v1').then(cache => cache.keys()).then(keys => {
+    const hasCore = keys.some(r => r.url.includes('tesseract'));
+    el.textContent = hasCore
+      ? "✅ Lecteur de cartes mis en cache — utilisable sans réseau."
+      : "⚠️ Pas encore utilisé en ligne : fais un 1er scan chez toi en wifi pour que ça marche ensuite sans réseau.";
+  }).catch(()=>{});
+}
+
+function refreshNetBadge(){
+  const badge = document.getElementById('netBadge');
+  if(navigator.onLine){ badge.textContent = '● en ligne'; badge.className = 'online'; }
+  else { badge.textContent = '● hors-ligne'; badge.className = 'offline'; }
+}
+window.addEventListener('online', refreshNetBadge);
+window.addEventListener('offline', refreshNetBadge);
+
+const defaultConfig = { club:'MC BERMONT', tFull:10, tHalf:5, tClub:0 };
+let config = JSON.parse(localStorage.getItem('mxConfig') || 'null') || defaultConfig;
+let entries = JSON.parse(localStorage.getItem('mxEntries') || '[]');
+let currentTarif = null;
+let currentClubMatch = false;
+let lastCanvas = null;
+let lastAngle = 0;
+
+function saveConfig(){ localStorage.setItem('mxConfig', JSON.stringify(config)); }
+function saveEntries(){ localStorage.setItem('mxEntries', JSON.stringify(entries)); }
+
+const gearBtn = document.getElementById('gearBtn');
+const settingsPanel = document.getElementById('settingsPanel');
+gearBtn.addEventListener('click', () => settingsPanel.classList.toggle('open'));
+
+const cfgClub = document.getElementById('cfgClub');
+const cfgFull = document.getElementById('cfgFull');
+const cfgHalf = document.getElementById('cfgHalf');
+const cfgClubAmt = document.getElementById('cfgClubAmt');
+
+function loadConfigToForm(){
+  cfgClub.value = config.club;
+  cfgFull.value = config.tFull;
+  cfgHalf.value = config.tHalf;
+  cfgClubAmt.value = config.tClub;
+  refreshTarifLabels();
+}
+[cfgClub, cfgFull, cfgHalf, cfgClubAmt].forEach(el => {
+  el.addEventListener('change', () => {
+    config.club = cfgClub.value.trim() || defaultConfig.club;
+    config.tFull = parseFloat(cfgFull.value) || 0;
+    config.tHalf = parseFloat(cfgHalf.value) || 0;
+    config.tClub = parseFloat(cfgClubAmt.value) || 0;
+    saveConfig();
+    refreshTarifLabels();
+  });
+});
+
+function refreshTarifLabels(){
+  document.getElementById('lblFullAmt').textContent = config.tFull + '€';
+  document.getElementById('lblHalfAmt').textContent = config.tHalf + '€';
+  document.getElementById('lblClubAmt').textContent = config.tClub + '€';
+  document.getElementById('lblClubName').textContent = 'Club (' + config.club + ')';
+  document.getElementById('tarifFullBtn').dataset.tarif = config.tFull;
+  document.getElementById('tarifHalfBtn').dataset.tarif = config.tHalf;
+  document.getElementById('tarifClubBtn').dataset.tarif = config.tClub;
+}
+
+document.getElementById('newDayBtn').addEventListener('click', () => {
+  if(entries.length === 0){ alert("La liste est déjà vide."); return; }
+  if(confirm("Cela efface la liste du jour sur ce téléphone (pense à exporter l'Excel avant si ce n'est pas fait). Continuer ?")){
+    entries = [];
+    saveEntries();
+    renderEntries();
+    settingsPanel.classList.remove('open');
+  }
+});
+
+const photoInput = document.getElementById('photoInput');
+const takePhotoBtn = document.getElementById('takePhotoBtn');
+const preview = document.getElementById('preview');
+const previewImg = document.getElementById('previewImg');
+const previewCap = document.getElementById('previewCap');
+const ocrStatus = document.getElementById('ocrStatus');
+const ocrBarWrap = document.getElementById('ocrBarWrap');
+const ocrBar = document.getElementById('ocrBar');
+const manualBtn = document.getElementById('manualBtn');
+const retryRow = document.getElementById('retryRow');
+const rotateRetryBtn = document.getElementById('rotateRetryBtn');
+
+const fName = document.getElementById('fName');
+const fLicence = document.getElementById('fLicence');
+const clubDetectLine = document.getElementById('clubDetectLine');
+
+takePhotoBtn.addEventListener('click', () => photoInput.click());
+manualBtn.addEventListener('click', () => {
+  preview.style.display = 'none';
+  ocrStatus.style.display = 'none';
+  ocrBarWrap.style.display = 'none';
+  retryRow.style.display = 'none';
+  fName.value = ''; fLicence.value = '';
+  clubDetectLine.innerHTML = 'Club détecté : —';
+  currentClubMatch = false;
+  clearTarifSelection();
+  fName.focus();
+});
+
+function fileToImage(file){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+function preprocessToCanvas(img, angleDeg){
+  const w = img.naturalWidth, h = img.naturalHeight;
+  const rotated90 = (angleDeg % 180 !== 0);
+  const maxDim = 1500;
+  const scale = Math.min(1, maxDim / Math.max(w, h));
+  const drawW = w * scale, drawH = h * scale;
+  const outW = Math.round(rotated90 ? drawH : drawW);
+  const outH = Math.round(rotated90 ? drawW : drawH);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = outW; canvas.height = outH;
+  const ctx = canvas.getContext('2d');
+  ctx.save();
+  ctx.translate(outW/2, outH/2);
+  ctx.rotate(angleDeg * Math.PI/180);
+  ctx.drawImage(img, -drawW/2, -drawH/2, drawW, drawH);
+  ctx.restore();
+
+  const imgData = ctx.getImageData(0, 0, outW, outH);
+  const d = imgData.data;
+  let min = 255, max = 0;
+  const gray = new Float32Array(outW*outH);
+  for(let i=0, p=0; i<d.length; i+=4, p++){
+    const g = 0.299*d[i] + 0.587*d[i+1] + 0.114*d[i+2];
+    gray[p] = g;
+    if(g < min) min = g;
+    if(g > max) max = g;
+  }
+  const range = Math.max(1, max - min);
+  for(let i=0, p=0; i<d.length; i+=4, p++){
+    const v = (gray[p] - min) * 255 / range;
+    d[i] = d[i+1] = d[i+2] = v;
+  }
+  ctx.putImageData(imgData, 0, 0);
+  return canvas;
+}
+
+function licenceFrom(text){
+  const m = text.match(/adh[^0-9]{0,6}(\d{3,8})/i);
+  return m ? m[1] : null;
+}
+
+async function runOcrOnCanvas(canvas, onProgress){
+  const result = await Tesseract.recognize(canvas, 'fra', {
+    logger: m => { if(onProgress) onProgress(m); }
+  });
+  return { text: result.data.text || '', confidence: result.data.confidence || 0 };
+}
+
+async function smartScan(file, statusEl, barEl){
+  const img = await fileToImage(file);
+  const angles = [0, 90, 270, 180];
+  let best = null;
+  for(let i=0; i<angles.length; i++){
+    const angle = angles[i];
+    statusEl.textContent = `Lecture — orientation ${i+1}/4…`;
+    const canvas = preprocessToCanvas(img, angle);
+    const res = await runOcrOnCanvas(canvas, m => {
+      if(typeof m.progress === 'number') barEl.style.width = Math.round(m.progress*100) + '%';
+    });
+    const hasLicence = !!licenceFrom(res.text);
+    const candidate = { text: res.text, confidence: res.confidence, angle, canvas };
+    if(!best || candidate.confidence > best.confidence) best = candidate;
+    if(hasLicence && res.confidence > 45){ best = candidate; break; }
+  }
+  return best;
+}
+
+async function handleScan(file){
+  ocrStatus.style.display = 'block';
+  ocrBarWrap.style.display = 'block';
+  retryRow.style.display = 'none';
+  ocrStatus.textContent = 'Chargement du lecteur (1ère fois : besoin d’internet)…';
+  ocrBar.style.width = '5%';
+
+  try{
+    const best = await smartScan(file, ocrStatus, ocrBar);
+    lastCanvas = best.canvas;
+    lastAngle = best.angle;
+    previewImg.src = best.canvas.toDataURL('image/jpeg', 0.85);
+    previewCap.textContent = `Orientation retenue : ${best.angle}° — confiance ${Math.round(best.confidence)}%`;
+    preview.style.display = 'block';
+    parseAndFill(best.text);
+    ocrStatus.textContent = '✅ Lecture terminée — vérifie les champs ci-dessous';
+    ocrBar.style.width = '100%';
+    retryRow.style.display = 'flex';
+    updateCacheStatus();
+  }catch(err){
+    console.error(err);
+    ocrStatus.textContent = "⚠️ Lecture impossible (pas de réseau lors du tout premier scan ?). Remplis les champs à la main ci-dessous.";
+    ocrBar.style.width = '0%';
+  }
+}
+
+photoInput.addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if(!file) return;
+  await handleScan(file);
+  photoInput.value = '';
+});
+
+rotateRetryBtn.addEventListener('click', async () => {
+  if(!lastCanvas) return;
+  ocrStatus.style.display = 'block';
+  ocrStatus.textContent = 'Rotation de 90° et relecture…';
+  const rotated = document.createElement('canvas');
+  rotated.width = lastCanvas.height;
+  rotated.height = lastCanvas.width;
+  const ctx = rotated.getContext('2d');
+  ctx.translate(rotated.width/2, rotated.height/2);
+  ctx.rotate(90 * Math.PI/180);
+  ctx.drawImage(lastCanvas, -lastCanvas.width/2, -lastCanvas.height/2);
+  lastCanvas = rotated;
+  lastAngle = (lastAngle + 90) % 360;
+  previewImg.src = lastCanvas.toDataURL('image/jpeg', 0.85);
+  previewCap.textContent = `Orientation forcée : ${lastAngle}°`;
+  try{
+    const res = await runOcrOnCanvas(lastCanvas, m => {
+      if(typeof m.progress === 'number') ocrBar.style.width = Math.round(m.progress*100) + '%';
+    });
+    parseAndFill(res.text);
+    ocrStatus.textContent = `✅ Relecture faite — confiance ${Math.round(res.confidence)}%`;
+  }catch(err){
+    ocrStatus.textContent = '⚠️ Relecture impossible.';
+  }
+});
+
+function stripAccents(s){
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+}
+
+function parseAndFill(rawText){
+  const lines = rawText.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+
+  let licence = licenceFrom(rawText) || '';
+
+  let clubName = '';
+  for(const line of lines){
+    const m = line.match(/^[A-Z]\s?\d{2,6}\s*[-–—]\s*(.{3,40})$/);
+    if(m){ clubName = m[1].trim(); break; }
+  }
+
+  const stopWords = ['LICENCE','NATIONALE','ENTRAINEMENT','ENTRAÎNEMENT','TOUTES','DISCIPLINES',
+    'COMPETITION','COMPÉTITION','INTERDITE','ASSISTANCE','RAPATRIEMENT','MOTO','FEDERATION',
+    'FÉDÉRATION','FRANCAISE','FRANÇAISE','LIGUE','FRANCHE','COMTE','BOURGOGNE','ADH','CONTACTEZ',
+    'MUTUAIDE','LORS','DEPUIS','INDICATIF','RESEAU','RÉSEAU'];
+  function isCandidateLine(line, {strict}){
+    const noAccentUpper = stripAccents(line).toUpperCase();
+    if(stopWords.some(w => noAccentUpper.includes(w))) return false;
+    if(clubName && noAccentUpper.includes(stripAccents(clubName).toUpperCase())) return false;
+    const letters = (line.match(/[A-Za-zÀ-ÿ]/g) || []).length;
+    const upperLetters = (line.match(/[A-ZÀ-Ý]/g) || []).length;
+    if(letters === 0) return false;
+    // mostly uppercase letters (tolerate a stray lowercase from OCR noise)
+    if(upperLetters / letters < (strict ? 1 : 0.75)) return false;
+    // tolerate at most one stray digit/symbol in loose mode, none in strict mode
+    const digits = (line.match(/\d/g) || []).length;
+    if(digits > (strict ? 0 : 1)) return false;
+    const words = line.split(/\s+/).filter(w => w.length > 0);
+    const minWords = strict ? 2 : 1;
+    const maxWords = strict ? 4 : 5;
+    if(words.length < minWords || words.length > maxWords) return false;
+    const noiseTolerance = strict ? 2 : 4;
+    if(line.replace(/[^A-Za-zÀ-ÿ\s\-]/g,'').length < line.length - noiseTolerance) return false;
+    if(letters < (strict ? 4 : 3)) return false;
+    return true;
+  }
+
+  let nameGuess = '';
+  // Pass 1: strict rule (clean OCR)
+  for(const line of lines){
+    if(isCandidateLine(line, {strict:true})){ nameGuess = line; break; }
+  }
+  // Pass 2: looser rule, tolerates minor OCR noise (accents, stray digit/char, single case slip)
+  if(!nameGuess){
+    for(const line of lines){
+      if(isCandidateLine(line, {strict:false})){ nameGuess = line; break; }
+    }
+  }
+  // Pass 3: two consecutive short candidate lines glued together (name split across lines)
+  if(!nameGuess){
+    for(let i=0; i<lines.length-1; i++){
+      const a = lines[i], b = lines[i+1];
+      if(isCandidateLine(a, {strict:false}) && isCandidateLine(b, {strict:false})){
+        const aWords = a.split(/\s+/).length, bWords = b.split(/\s+/).length;
+        if(aWords + bWords <= 5){ nameGuess = (a + ' ' + b).trim(); break; }
+      }
+    }
+  }
+
+  if(nameGuess) fName.value = nameGuess;
+  if(licence) fLicence.value = licence;
+
+  currentClubMatch = clubName && stripAccents(clubName).toUpperCase().includes(stripAccents(config.club).toUpperCase());
+  if(clubName){
+    clubDetectLine.innerHTML = 'Club détecté : <b>' + clubName + '</b>' + (currentClubMatch ? ' — correspond au club local ✅' : '');
+  } else {
+    clubDetectLine.innerHTML = 'Club détecté : — (vérifie sur la carte)';
+  }
+
+  clearTarifSelection();
+  if(currentClubMatch){
+    selectTarif(document.getElementById('tarifClubBtn'));
+  }
+  updateAddBtnState();
+}
+
+const tarifButtons = document.querySelectorAll('.tarif-btn');
+tarifButtons.forEach(btn => btn.addEventListener('click', () => selectTarif(btn)));
+
+function selectTarif(btn){
+  tarifButtons.forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  currentTarif = parseFloat(btn.dataset.tarif);
+  updateAddBtnState();
+}
+function clearTarifSelection(){
+  tarifButtons.forEach(b => b.classList.remove('selected'));
+  currentTarif = null;
+  updateAddBtnState();
+}
+
+const addBtn = document.getElementById('addBtn');
+[fName, fLicence].forEach(el => el.addEventListener('input', updateAddBtnState));
+
+function updateAddBtnState(){
+  addBtn.disabled = !(fName.value.trim().length > 1 && currentTarif !== null);
+}
+
+addBtn.addEventListener('click', () => {
+  const entry = {
+    id: Date.now() + '-' + Math.floor(Math.random()*1000),
+    nom: fName.value.trim(),
+    licence: fLicence.value.trim(),
+    club: currentClubMatch ? config.club : '',
+    tarif: currentTarif,
+    heure: new Date().toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'})
+  };
+  entries.push(entry);
+  saveEntries();
+  renderEntries();
+
+  fName.value = ''; fLicence.value = '';
+  clubDetectLine.innerHTML = 'Club détecté : —';
+  currentClubMatch = false;
+  clearTarifSelection();
+  preview.style.display = 'none';
+  ocrStatus.style.display = 'none';
+  ocrBarWrap.style.display = 'none';
+  retryRow.style.display = 'none';
+});
+
+const entryList = document.getElementById('entryList');
+const emptyHint = document.getElementById('emptyHint');
+const totalCount = document.getElementById('totalCount');
+const totalAmount = document.getElementById('totalAmount');
+
+function chipClass(tarif){
+  if(tarif === config.tFull) return 'chip-10';
+  if(tarif === config.tHalf) return 'chip-5';
+  return 'chip-0';
+}
+
+function renderEntries(){
+  entryList.innerHTML = '';
+  emptyHint.style.display = entries.length === 0 ? 'block' : 'none';
+  entries.forEach((e, idx) => {
+    const li = document.createElement('li');
+    li.className = 'entry';
+    li.innerHTML = `
+      <div class="bib">${idx+1}</div>
+      <div class="info">
+        <div class="name">${escapeHtml(e.nom)}</div>
+        <div class="sub">N° ${escapeHtml(e.licence || '—')} · ${e.heure}${e.club ? ' · ' + escapeHtml(e.club) : ''}</div>
+      </div>
+      <div class="chip ${chipClass(e.tarif)}">${e.tarif}€</div>
+      <button class="del" data-id="${e.id}" aria-label="Supprimer">✕</button>
+    `;
+    entryList.appendChild(li);
+  });
+  document.querySelectorAll('.del').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.dataset.id;
+      if(confirm('Supprimer cette entrée ?')){
+        entries = entries.filter(e => e.id !== id);
+        saveEntries();
+        renderEntries();
+      }
+    });
+  });
+
+  const total = entries.reduce((s,e) => s + e.tarif, 0);
+  totalCount.textContent = entries.length + ' pers.';
+  totalAmount.textContent = total.toFixed(2).replace(/\.00$/, '') + '€';
+}
+
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+document.getElementById('exportBtn').addEventListener('click', () => {
+  if(entries.length === 0){ alert("Aucune entrée à exporter pour l'instant."); return; }
+
+  const detailRows = entries.map((e, idx) => ({
+    'N°': idx+1,
+    'Nom et prénom': e.nom,
+    'N° licence': e.licence,
+    'Club': e.club || '',
+    'Tarif (€)': e.tarif,
+    'Heure': e.heure
+  }));
+
+  const nbFull = entries.filter(e => e.tarif === config.tFull).length;
+  const nbHalf = entries.filter(e => e.tarif === config.tHalf).length;
+  const nbClub = entries.filter(e => e.tarif === config.tClub).length;
+  const total = entries.reduce((s,e) => s + e.tarif, 0);
+
+  const bilanRows = [
+    { 'Type': 'Journée complète', 'Nombre': nbFull, 'Tarif unitaire (€)': config.tFull, 'Total (€)': nbFull * config.tFull },
+    { 'Type': '1/2 journée ou -16 ans', 'Nombre': nbHalf, 'Tarif unitaire (€)': config.tHalf, 'Total (€)': nbHalf * config.tHalf },
+    { 'Type': 'Club (' + config.club + ')', 'Nombre': nbClub, 'Tarif unitaire (€)': config.tClub, 'Total (€)': nbClub * config.tClub },
+    { 'Type': 'TOTAL', 'Nombre': entries.length, 'Tarif unitaire (€)': '', 'Total (€)': total }
+  ];
+
+  const wb = XLSX.utils.book_new();
+  const wsBilan = XLSX.utils.json_to_sheet(bilanRows);
+  const wsDetail = XLSX.utils.json_to_sheet(detailRows);
+  XLSX.utils.book_append_sheet(wb, wsBilan, 'Bilan');
+  XLSX.utils.book_append_sheet(wb, wsDetail, 'Détail');
+
+  const today = new Date();
+  const dateStr = today.toISOString().slice(0,10);
+  XLSX.writeFile(wb, `pointage-motocross-${dateStr}.xlsx`);
+});
+
+loadConfigToForm();
+renderEntries();
+refreshNetBadge();
+</script>
+</body>
+</html>
