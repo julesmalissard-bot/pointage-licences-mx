@@ -1,6 +1,6 @@
 #  Pointage Licences MX
 
-Application web mobile (PWA) pour pointer les entrées d'une journée de motocross : on **photographie la licence FFM**, l'appli lit le nom, le numéro de licence et le club, on choisit le tarif, et on exporte le bilan de caisse en **Excel** en fin de journée.
+Application mobile pour pointer les entrées d'une journée de motocross : on **photographie la licence FFM**, l'appli lit le nom, le numéro de licence et le club, on choisit le tarif, et on exporte le bilan de caisse en **Excel** en fin de journée.
 
 Pensée pour un usage **au bord du circuit, sans réseau** : une fois chargée, tout fonctionne hors-ligne.
 
